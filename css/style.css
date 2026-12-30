@@ -56,7 +56,8 @@ header{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;
 .rv{opacity:0;transform:perspective(900px) translateY(34px) rotateX(24deg);transform-origin:50% 100%;transition:opacity .7s var(--wait,0s),transform .9s cubic-bezier(.2,.8,.2,1) var(--wait,0s)}
 .rv.in{opacity:1;transform:none}
 h1{font-size:clamp(3rem,8vw,7.2rem);line-height:.98;letter-spacing:-.02em}
-h1,.lead{transition:color .7s .5s}
+/* The name follows the sky behind it, not the page theme, so it stays readable while the world changes */
+h1,.lead{color:#10253f;transition:color .25s}[data-sky=china] :is(h1,.lead){color:#eeecd8}
 h1 span{display:block;transform-origin:0 100%;animation:rise 1.1s .3s cubic-bezier(.2,.8,.2,1) both}
 h1 span+span{animation-delay:.42s}
 .lead,.intro .acts,.stage .facts{animation:in .8s .95s both}.stage .facts{animation-delay:1.4s}
@@ -155,6 +156,7 @@ dialog::backdrop{background:#06142666}
   footer .wrap{grid-template-columns:1fr 1fr}footer .wrap>div{grid-column:1/-1}
 }
 @media (max-width:480px){.worlds span{padding:.45rem .6rem}.facts{display:grid;gap:.45rem;margin-bottom:3.4rem;padding:.8rem 1rem}.facts div{display:flex;gap:.7rem;align-items:baseline}.facts dt{font-size:1.15rem;white-space:nowrap}.facts dd{font-size:.9375rem;line-height:1.3}}
+@media (max-width:1320px){.hint{bottom:9.5rem}}
 @media (max-width:900px){.hint{display:none}.beat,.beat.right{left:1.25rem;right:1.25rem;width:auto;bottom:6rem;padding:1.2rem}}
 @media (max-height:620px){.stage .facts{display:none}}
 @media (prefers-reduced-motion:reduce){.hero{height:100vh}.beat{display:none}html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}

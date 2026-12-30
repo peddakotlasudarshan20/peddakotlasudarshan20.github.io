@@ -6,7 +6,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const canvas = document.getElementById("scene");
+const canvas = document.getElementById("scene"), root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 const WORLDS = {
@@ -294,7 +294,7 @@ function start() {
   const L = Array.from({ length: NL }, () => ({ x: small ? rnd() * 24 - 12 : rnd() * 58 - 1, y: rnd() * 26, z: -12 - rnd() * 52, s: 0.7 + rnd() * 0.9, r: rnd() * 6 }));
 
   let mix = document.documentElement.dataset.world === "china" ? 1 : 0, goal = mix;
-  let scroll = 0, eased = 0, px = 0, py = 0, ex = 0, ey = 0, gust = 0, wide = 1, time = 0, last = 0, live = true, queued = false, intro = calm.matches ? 1 : 0, quality = 3, slow = 0, seen = 0, ripN = 0, odd = false, settled = false;
+  let scroll = 0, eased = 0, px = 0, py = 0, ex = 0, ey = 0, gust = 0, wide = 1, time = 0, last = 0, live = true, queued = false, intro = calm.matches ? 1 : 0, quality = 3, slow = 0, seen = 0, ripN = 0, odd = false, settled = false, frozen = false;
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), A = new THREE.Vector3(), B = new THREE.Vector3(), eye = camera.clone(), path = new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(() => new THREE.Vector3()));
   const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.05)], none = [];
   const parts = [torii, gate].flatMap(g => g.children.filter(o => !whole.includes(o)).map((o, i) => ({ o, y: o.position.y, d: (i % 9) * 0.045 })));
@@ -312,13 +312,14 @@ function start() {
     if (composer) { composer.setPixelRatio(Math.min(pr, 1.25)); composer.setSize(w, h); } draw();
   }
 
-  function frame(dt) {
+  // dt moves the scenery and is capped; real is the true time passed, for the timed changes
+  function frame(dt, real = dt) {
     time += dt;
-    const still = calm.matches;
-    if (mix !== goal) { const d = goal - mix, step = dt / 1.7; mix = still || Math.abs(d) <= step ? goal : mix + Math.sign(d) * step; }
-    const m = ease(mix), k = still ? 1 : Math.min(1, dt * 4);
+    const jump = still();
+    if (mix !== goal) { const d = goal - mix, step = real / 1.7; mix = jump || Math.abs(d) <= step ? goal : mix + Math.sign(d) * step; }
+    const m = ease(mix), k = jump ? 1 : Math.min(1, real * 4);
     eased += (scroll - eased) * k; ex += (px - ex) * k * 0.6; ey += (py - ey) * k * 0.6; gust *= 1 - Math.min(1, dt * 1.5);
-    U.uTime.value = time; U.uMix.value = m;
+    U.uTime.value = time; U.uMix.value = m; const dark = mix > 0.5 ? "china" : "japan"; if (root.dataset.sky !== dark) root.dataset.sky = dark;
     for (const c of ["top", "mid", "low", "disc", "deep", "sea", "foam"]) U[c].value.lerpColors(C.japan[c], C.china[c], m);
     sun.color.lerpColors(C.japan.light, C.china.light, m); amb.color.lerpColors(C.japan.amb, C.china.amb, m);
     sun.intensity = C.japan.k + (C.china.k - C.japan.k) * m;
@@ -333,7 +334,7 @@ function start() {
     for (const [c, n] of copies) { c.position.set(gx + (n === 1 ? 2.2 * wide : 0), 0, gz - 17 * n); c.rotation.y = (n === 1 ? -0.1 : 0.1) * wide; }
     const pts = path.points; pts[0].set(0, 2.1, 11 + (1 - wide) * 3); pts[1].set(gx, 2.1, gz); pts[2].set(gx + 2.2 * wide, 2.3, gz - 17); pts[3].set(gx, 2.5, gz - 34); pts[4].set(gx, 3.1, gz - 42);
     path.getPoint(e, A);
-    intro = Math.min(1, intro + dt / 2.6); const fall = Math.pow(1 - intro, 3);
+    intro = Math.min(1, intro + real / 2.6); const fall = Math.pow(1 - intro, 3);
     const built = intro >= 1; pieces.forEach(o => { o.visible = !built; }); whole.forEach(o => { o.visible = built; });
     if (!built || !settled) for (const { o, y, d } of parts) { const t = Math.min(1, Math.max(0, (intro - d - 0.12) / 0.42)); o.position.y = y + 16 * Math.pow(1 - t, 3); }
     settled = built;
@@ -379,7 +380,7 @@ function start() {
     petals.instanceMatrix.needsUpdate = lanterns.instanceMatrix.needsUpdate = true;
 
     // Mirror image for the water
-    if (quality > 0 && (!small || (odd = !odd) || calm.matches)) {
+    if (quality > 0 && (!small || (odd = !odd) || still())) {
       eye.copy(camera); eye.position.y *= -1; eye.rotation.set(-camera.rotation.x, camera.rotation.y, -camera.rotation.z, "YXZ");
       U.uShift.value = Math.tan(camera.rotation.x) / Math.tan(camera.fov * Math.PI / 360);
       sea.visible = false; renderer.clippingPlanes = above; renderer.setRenderTarget(mirror); renderer.render(scene, eye);
@@ -387,15 +388,28 @@ function start() {
     }
     if (composer && quality > 2 && m > 0.7) { bloom.strength = m - 0.7; composer.render(); } else renderer.render(scene, camera);
   }
-  function draw() { if (calm.matches) frame(0.0001); }
+  const still = () => calm.matches || frozen;
+  function draw() { if (still()) frame(0.0001); }
+  // Slower devices get a lighter scene, one step at a time: no glow, fewer pixels, no reflections,
+  // fewer pixels again, and at last a picture that moves only with the scroll.
+  function lighter() {
+    quality--; slow = 0; seen = 0;
+    if (quality === 1) { renderer.setPixelRatio(1); resize(); }
+    if (quality === 0) U.uMirrorAmt.value = 0;
+    if (quality === -1) { renderer.setPixelRatio(0.6); resize(); }
+    if (quality === -2) { frozen = true; intro = 1; draw(); }
+  }
   function loop(now) {
-    queued = false; if (!live || calm.matches || document.hidden) return;
-    const ms = now - last; frame(Math.min(0.05, ms / 1000 || 0.016)); last = now;
-    // Step the quality down on slow devices so scrolling stays smooth
-    if (ms < 200 && ++seen > 40) { slow += ms > 24 ? 1 : -0.5; slow = Math.max(0, slow); if (slow > 45 && quality > 0) { quality--; slow = 0; seen = 0; if (quality === 1) { renderer.setPixelRatio(1); resize(); } if (quality === 0) U.uMirrorAmt.value = 0; } }
+    queued = false; if (!live || still() || document.hidden) return;
+    const ms = now - last; last = now;
+    frame(Math.min(0.05, ms / 1000 || 0.016), Math.min(0.6, ms / 1000 || 0.016));
+    if (ms < 3000 && ++seen > 8) {
+      slow = Math.max(0, slow + (ms > 120 ? 15 : ms > 55 ? 5 : ms > 24 ? 1 : -0.5));
+      if (slow > 45) lighter();
+    }
     wake();
   }
-  function wake() { if (!queued && live && !calm.matches && !document.hidden) { queued = true; requestAnimationFrame(loop); } }
+  function wake() { if (!queued && live && !still() && !document.hidden) { queued = true; requestAnimationFrame(loop); } }
 
   addEventListener("resize", resize);
   addEventListener("pointermove", e => {
@@ -419,7 +433,7 @@ function start() {
 
   window.portfolioScene = {
     touch, quality: () => quality, draws: () => renderer.info.render.calls,
-    world(w) { goal = w === "china" ? 1 : 0; if (calm.matches) { mix = goal; draw(); } },
+    world(w) { goal = w === "china" ? 1 : 0; if (still()) { mix = goal; draw(); } },
     scroll(v) { scroll = v; draw(); },
     live(v) { if (v && !live) last = performance.now(); live = v; wake(); draw(); },
   };

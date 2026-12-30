@@ -15,7 +15,7 @@ function setWorld(w) {
   root.dataset.world = w;
   worldInputs.forEach(i => { i.checked = i.value === w; });
   try { localStorage.setItem("world", w); } catch {}
-  window.portfolioScene?.world(w);
+  if (window.portfolioScene) window.portfolioScene.world(w); else root.dataset.sky = w;
 }
 worldInputs.forEach(i => i.addEventListener("change", () => setWorld(i.value)));
 setWorld(root.dataset.world);
