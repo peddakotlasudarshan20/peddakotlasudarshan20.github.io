@@ -2,7 +2,7 @@
 
 Live at https://peddakotlasudarshan20.github.io/
 
-A static site with a real-time 3D scene (Three.js) and two worlds, Japan and China, that the visitor can switch between.
+A static site with a real-time 3D scene (Three.js) and two worlds, Japan and China, that the visitor can switch between. Scrolling sails through three gates, and clicking the water makes ripples.
 
 - `index.html`: all the content
 - `css/style.css`: styles and the colours of both worlds

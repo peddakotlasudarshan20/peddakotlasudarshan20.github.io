@@ -28,6 +28,7 @@ nav.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); 
 addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { setMenu(false); menuBtn.focus(); } });
 
 /* Scroll: drives the 3D camera, the folding screen and the skill tags */
+const intro = $("#stage"), beats = $$(".beat");
 const hero = $("#top"), contact = $("#contact"), screen = $("#screen"), ropes = $$(".rope");
 let ticking = false, lastY = scrollY, swing = 0;
 function onScroll() {
@@ -37,8 +38,12 @@ function onScroll() {
   const s = window.portfolioScene;
   if (s) {
     s.live(heroSeen || contactSeen);
-    s.scroll(contactSeen && !heroSeen ? 1 : Math.min(1, Math.max(0, -h.top / h.height)));
+    const p = contactSeen && !heroSeen ? 1 : Math.min(1, Math.max(0, -h.top / Math.max(1, h.height - vh * 0.4)));
+    s.scroll(p);
   }
+  const j = Math.min(1, Math.max(0, -h.top / Math.max(1, h.height - vh)));
+  intro.classList.toggle("away", j > 0.1);
+  beats.forEach(x => x.classList.toggle("on", j >= +x.dataset.from && j < +x.dataset.to));
   const b = screen.getBoundingClientRect();
   const open = calm.matches ? 1 : Math.min(1, Math.max(0, (vh - b.top) / (vh * 0.75)));
   screen.style.setProperty("--fold", (72 - 50 * open).toFixed(1) + "deg");
@@ -51,6 +56,23 @@ addEventListener("scroll", queue, { passive: true });
 addEventListener("resize", queue);
 addEventListener("sceneready", () => { window.portfolioScene.world(root.dataset.world); queue(); });
 queue();
+
+/* Click the scenery */
+for (const s of [hero, contact]) s.addEventListener("click", e => {
+  if (!e.target.closest("a, button, .facts, .beat, .card")) window.portfolioScene?.touch(e.clientX, e.clientY);
+});
+
+/* Sections come in as they are reached */
+if (!calm.matches) {
+  const groups = [["h2", 0], [".lead-project > div > *", 70], [".path li", 90], [".row", 80], [".three li", 45], [".ways li", 60], ["#form > label", 50]];
+  const seen = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -8% 0px" });
+  groups.forEach(([sel, step]) => $$("main .sheet " + sel + ", main .card " + sel).forEach(el => {
+    const i = [...el.parentElement.children].indexOf(el);
+    el.classList.add("rv"); el.style.setProperty("--wait", Math.min(i * step, 500) + "ms"); seen.observe(el);
+  }));
+}
 
 /* Current section in the menu */
 const links = $$('#nav a[href^="#"]');
