@@ -1,0 +1,11 @@
+{
+  "name": "sudarshan-portfolio",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/scene.js --bundle --minify --format=iife --outfile=js/scene.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.170.0"
+  }
+}
