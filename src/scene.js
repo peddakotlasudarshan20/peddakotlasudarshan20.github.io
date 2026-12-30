@@ -4,6 +4,8 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
 const canvas = document.getElementById("scene");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -58,7 +60,7 @@ function start() {
   disc.position.set(27, 25, -130); disc.renderOrder = -9; scene.add(disc);
 
   // Sea: flat inks with drawn crest lines
-  const seaGeo = new THREE.PlaneGeometry(260, 190, 150, 150);
+  const seaGeo = new THREE.PlaneGeometry(260, 190, small ? 80 : 150, small ? 90 : 150);
   seaGeo.rotateX(-Math.PI / 2);
   const WAVE = `float wave(vec2 p,float t){return sin(p.x*.55+t)*.16+sin(p.y*.8-t*1.2+p.x*.3)*.17+sin((p.x+p.y)*1.4+t*1.6)*.05;}`;
   const sea = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({
@@ -133,6 +135,25 @@ function start() {
     parent.add(m); return m;
   };
 
+  // Joins a group's pieces into one mesh per material, which is far cheaper to draw
+  const bake = (group, skip = []) => {
+    group.updateMatrixWorld(true);
+    const inv = group.matrixWorld.clone().invert(), sets = new Map(), out = new THREE.Group();
+    const walk = o => {
+      if (skip.includes(o)) return;
+      if (o.geometry) {
+        const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, g = new THREE.BufferGeometry();
+        g.setAttribute("position", src.attributes.position.clone()); if (o.isMesh) g.setAttribute("normal", src.attributes.normal.clone());
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        if (!sets.has(o.material)) sets.set(o.material, { line: !o.isMesh, list: [] }); sets.get(o.material).list.push(g);
+      }
+      o.children.forEach(walk);
+    };
+    walk(group);
+    for (const [mat, { line, list }] of sets) { const g = mergeGeometries(list); out.add(line ? new THREE.LineSegments(g, mat) : new THREE.Mesh(g, mat)); }
+    return out;
+  };
+
   // Torii
   const torii = new THREE.Group(); japan.add(torii);
   const red = toon("#d8402a"), black = toon("#1c2433");
@@ -196,7 +217,10 @@ function start() {
 
   // More gates along the route
   const copies = [];
-  for (const g of [torii, gate]) for (const n of [1, 2]) { const c = g.clone(); g.parent.add(c); copies.push([c, n]); }
+  for (const g of [torii, gate]) { const b = bake(g); for (const n of [1, 2]) { const c = b.clone(); g.parent.add(c); copies.push([c, n]); } }
+  const pagodaBaked = bake(pagoda); pagodaBaked.position.copy(pagoda.position); china.remove(pagoda); china.add(pagodaBaked);
+  const pieces = [...torii.children, ...gate.children.filter(o => !hung.includes(o))], whole = [bake(torii), bake(gate, hung)];
+  torii.add(whole[0]); gate.add(whole[1]);
 
   // Japan: folded paper cranes
   const crane = new THREE.BufferGeometry();
@@ -216,7 +240,7 @@ function start() {
 
   // China: a dragon that circles the sky
   const dragon = new THREE.Group(); china.add(dragon);
-  const ND = 96, scale = new THREE.ConeGeometry(0.92, 1.5, 9, 1); scale.rotateX(Math.PI / 2);
+  const ND = small ? 64 : 96, SEG = 16.3 / (small ? 64 : 96), scale = new THREE.ConeGeometry(0.92, 1.5, 9, 1); scale.rotateX(Math.PI / 2);
   const bodyMesh = new THREE.InstancedMesh(scale, toon("#d23a22"), ND);
   const belly = new THREE.InstancedMesh(new THREE.SphereGeometry(0.66, 8, 6), toon("#f0b545"), ND);
   const finG = new THREE.ConeGeometry(0.26, 1.15, 4); finG.translate(0, 0.95, -0.2);
@@ -233,6 +257,7 @@ function start() {
       const w = new THREE.CatmullRomCurve3([[0.4, 0.05, 2.1], [1.2, 0.3, 2.3], [1.8, -0.1, 1.3], [2.3, 0.35, 0.1]].map(p => new THREE.Vector3(s * p[0], p[1], p[2])));
       put(head, new THREE.TubeGeometry(w, 16, 0.05, 5), G, 0, 0, 0, null);
     } }
+  { const b = bake(head); head.clear(); head.add(b); }
   const fly = (t, v) => { const a = t * 0.2; return v.set(15 + 17 * Math.cos(a) + Math.sin(t * 0.9) * 0.9, 13.5 + 3 * Math.sin(a * 2 + 0.6) + Math.sin(t * 1.15) * 0.8, -47 + 11 * Math.sin(a)); };
 
   // Boat that sails for both worlds
@@ -269,10 +294,10 @@ function start() {
   const L = Array.from({ length: NL }, () => ({ x: small ? rnd() * 24 - 12 : rnd() * 58 - 1, y: rnd() * 26, z: -12 - rnd() * 52, s: 0.7 + rnd() * 0.9, r: rnd() * 6 }));
 
   let mix = document.documentElement.dataset.world === "china" ? 1 : 0, goal = mix;
-  let scroll = 0, eased = 0, px = 0, py = 0, ex = 0, ey = 0, gust = 0, wide = 1, time = 0, last = 0, live = true, queued = false, intro = calm.matches ? 1 : 0, quality = 3, slow = 0, seen = 0, ripN = 0, odd = false;
+  let scroll = 0, eased = 0, px = 0, py = 0, ex = 0, ey = 0, gust = 0, wide = 1, time = 0, last = 0, live = true, queued = false, intro = calm.matches ? 1 : 0, quality = 3, slow = 0, seen = 0, ripN = 0, odd = false, settled = false;
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), A = new THREE.Vector3(), B = new THREE.Vector3(), eye = camera.clone(), path = new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(() => new THREE.Vector3()));
   const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.05)], none = [];
-  const parts = [torii, gate].flatMap(g => g.children.map((o, i) => ({ o, y: o.position.y, d: (i % 9) * 0.045 })));
+  const parts = [torii, gate].flatMap(g => g.children.filter(o => !whole.includes(o)).map((o, i) => ({ o, y: o.position.y, d: (i % 9) * 0.045 })));
   const composer = small ? null : new EffectComposer(renderer, new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 2 }));
   const bloom = composer && new UnrealBloomPass(new THREE.Vector2(256, 256), 0, 0.7, 0.55);
   if (composer) { composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass()); }
@@ -309,7 +334,9 @@ function start() {
     const pts = path.points; pts[0].set(0, 2.1, 11 + (1 - wide) * 3); pts[1].set(gx, 2.1, gz); pts[2].set(gx + 2.2 * wide, 2.3, gz - 17); pts[3].set(gx, 2.5, gz - 34); pts[4].set(gx, 3.1, gz - 42);
     path.getPoint(e, A);
     intro = Math.min(1, intro + dt / 2.6); const fall = Math.pow(1 - intro, 3);
-    for (const { o, y, d } of parts) { const t = Math.min(1, Math.max(0, (intro - d - 0.12) / 0.42)); o.position.y = y + 16 * Math.pow(1 - t, 3); }
+    const built = intro >= 1; pieces.forEach(o => { o.visible = !built; }); whole.forEach(o => { o.visible = built; });
+    if (!built || !settled) for (const { o, y, d } of parts) { const t = Math.min(1, Math.max(0, (intro - d - 0.12) / 0.42)); o.position.y = y + 16 * Math.pow(1 - t, 3); }
+    settled = built;
     camera.position.set(A.x + ex * 0.7, A.y - ey * 0.25 + fall * 9, A.z + fall * 10);
     camera.rotation.set(0.115 - 0.02 * e - ey * 0.012 - fall * 0.35, -ex * 0.035, Math.sin(e * Math.PI * 2) * 0.012, "YXZ");
     disc.position.y = 25 - e * 5; disc.position.x = 27 - 12 * (1 - wide) - 7 * e; fuji.position.x = 20 - 14 * (1 - wide) - 6 * wide * e; fuji.position.z = -96 - 24 * e;
@@ -322,9 +349,9 @@ function start() {
     if (china.visible) {
       const t0 = time * 2.4 + 26;
       for (let i = 0; i < ND; i++) {
-        fly(t0 - i * 0.17, A); fly(t0 - i * 0.17 + 0.1, B); M.lookAt(B, A, camera.up); Q.setFromRotationMatrix(M);
+        fly(t0 - i * SEG, A); fly(t0 - i * SEG + 0.1, B); M.lookAt(B, A, camera.up); Q.setFromRotationMatrix(M);
         const f = i / ND, r = (0.72 + 0.45 * Math.sin(Math.min(1, f * 3) * 1.57)) * Math.pow(1 - f, 0.55) + 0.08;
-        bodyMesh.setMatrixAt(i, M.compose(A, Q, S.set(r, r, 1))); V.set(0, -0.36 * r, 0).applyQuaternion(Q).add(A); belly.setMatrixAt(i, M.compose(V, Q, S.set(r, r, r)));
+        bodyMesh.setMatrixAt(i, M.compose(A, Q, S.set(r, r, small ? 1.4 : 1))); V.set(0, -0.36 * r, 0).applyQuaternion(Q).add(A); belly.setMatrixAt(i, M.compose(V, Q, S.set(r, r, r)));
         fins.setMatrixAt(i, M.compose(A, Q, S.setScalar(i % 2 ? r : 0)));
       }
       fly(t0, A); fly(t0 + 0.1, B); M.lookAt(B, A, camera.up); head.quaternion.setFromRotationMatrix(M); head.position.copy(B); head.scale.setScalar(1.15);
@@ -391,7 +418,7 @@ function start() {
   }
 
   window.portfolioScene = {
-    touch, quality: () => quality,
+    touch, quality: () => quality, draws: () => renderer.info.render.calls,
     world(w) { goal = w === "china" ? 1 : 0; if (calm.matches) { mix = goal; draw(); } },
     scroll(v) { scroll = v; draw(); },
     live(v) { if (v && !live) last = performance.now(); live = v; wake(); draw(); },
