@@ -2,11 +2,11 @@
 
 Live at https://peddakotlasudarshan20.github.io/
 
-A static site with a real-time 3D scene (Three.js) and two worlds, Japan and China, that the visitor can switch between. Scrolling sails through three gates, and clicking the water makes ripples.
+A static site with a real-time 3D scene (Three.js) of Mount Fuji, a red sun and three shrine gates in the sea. Scrolling sails through the gates, and clicking the water makes ripples and sends up petals. Slower devices get a lighter version of the scene automatically.
 
 - `index.html`: all the content
-- `css/style.css`: styles and the colours of both worlds
-- `js/main.js`: menu, world switch, project screen, quick answers, contact form
+- `css/style.css`: styles and colours
+- `js/main.js`: menu, project screen, quick answers, contact form
 - `src/scene.js`: the 3D scene. It is bundled into `js/scene.js`
 - `assets/`: resume, fonts and project screenshots
 

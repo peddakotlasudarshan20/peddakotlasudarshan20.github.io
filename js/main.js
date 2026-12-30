@@ -6,19 +6,7 @@ const INBOX = "sudarshanpeddakotla@gmail.com";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-
-/* World switch */
-const worldInputs = $$('input[name="world"]');
-function setWorld(w) {
-  root.dataset.world = w;
-  worldInputs.forEach(i => { i.checked = i.value === w; });
-  try { localStorage.setItem("world", w); } catch {}
-  window.portfolioScene?.world(w);
-}
-worldInputs.forEach(i => i.addEventListener("change", () => setWorld(i.value)));
-setWorld(root.dataset.world);
 
 /* Menu on small screens */
 const menuBtn = $("#menuBtn"), nav = $("#nav");
@@ -54,7 +42,7 @@ function onScroll() {
 const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } };
 addEventListener("scroll", queue, { passive: true });
 addEventListener("resize", queue);
-addEventListener("sceneready", () => { window.portfolioScene.world(root.dataset.world); queue(); });
+addEventListener("sceneready", queue);
 queue();
 
 /* Click the scenery */
